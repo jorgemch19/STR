@@ -28,6 +28,8 @@ with System; use System;
 with Tools; use Tools;
 with devicesFSS_V1; use devicesFSS_V1;
 
+with Ada.Text_IO; use Ada.Text_IO;
+
 -- Paquetes para la interrupción del botón
 -- Packages needed to generate button interrupts       
 with Ada.Interrupts.Names;
@@ -268,24 +270,29 @@ package body fss is
    -- Calcula la velocidad a partir de la potencia del piloto y de la posición del joystick, y la comunica al avión
    -- La velocidad se limita a 300-1000 km/h y se enciende la luz 2 si se sale de ese rango
    task body Speed is
-   Current_Pw: Power_Samples_Type := 0;
-   Current_S: Speed_Samples_Type := 0;
-   Calculated_S: Speed_Samples_type := 0;
-   
-   Current_J: Joystick_Samples_Type := (0,0); 
+      Current_Pw: Power_Samples_Type := 0;
+      Current_S: Speed_Samples_Type := 0;
+      Calculated_S: Speed_Samples_type := 0;
+      
+      Current_J: Joystick_Samples_Type := (0,0); 
 
-   Current_Mode : Mode_Type := Automatico;
-   
-   Siguiente_Instante : Time := Big_Bang;
-   Intervalo : Time_Span := Milliseconds (300);
+      Current_Mode : Mode_Type := Automatico;
+      
+      Siguiente_Instante : Time := Big_Bang;
+      Intervalo : Time_Span := Milliseconds (300);
+
+      Comienzo : Time; -- ELIMINAR
+      Periodo : Duration; -- ELIMINAR
    begin
       loop
+         Comienzo := Clock; -- ELIMINAR
          Start_Activity ("Speed_Task");   
          Current_Mode := Selected_Mode.Read_Mode;     
                   
          Read_Power (Current_Pw);  
          
          Current_J := Pitch_and_Roll.Get_PR;
+         Current_J := (10, 10); -- ELIMINAR: fuerza la rama de +200
          Calculated_S := Speed_Samples_type (float (Current_Pw) * 1.2); 
          
          -- Incremento de velocidad para compensar la maniobra:
@@ -312,15 +319,18 @@ package body fss is
          if (Current_Mode = Automatico) then
             Set_Speed (Calculated_S);
          end if;
-         
+
           -- Se publica la velocidad real, no la ordenada
          Current_S := Read_Speed;
          Speed_Altitude.Set_Speed (Current_S);
          Status_Record.Set_Speed_Status (Current_Pw, Current_S);
 
          Finish_Activity ("Speed_Task");
-         
+
          Siguiente_Instante := Siguiente_Instante + Intervalo;
+
+         Periodo := To_Duration (Clock - Comienzo); -- ELIMINAR
+         Put_Line ("Tiempo de Computo = " & Duration'Image (Periodo)); -- ELIMINAR
          delay until Siguiente_Instante;
       end loop;
    end Speed;
@@ -342,8 +352,12 @@ package body fss is
 
       Siguiente_Instante : Time := Big_Bang;
       Intervalo : Time_Span := Milliseconds (200);
+
+      Comienzo : Time; -- ELIMINAR
+      Periodo : Duration; -- ELIMINAR
    begin
       loop
+         Comienzo := Clock; -- ELIMINAR
          Start_Activity ("Position_Altitude_Task");
          
          Current_Mode := Selected_Mode.Read_Mode;
@@ -414,6 +428,9 @@ package body fss is
          Finish_Activity ("Position_Altitude_Task");
 
          Siguiente_Instante := Siguiente_Instante + Intervalo;
+
+         Periodo := To_Duration (Clock - Comienzo); -- ELIMINAR
+         Put_Line ("Tiempo de Computo = " & Duration'Image (Periodo)); -- ELIMINAR
          delay until Siguiente_Instante;
       end loop;
    end Position_Altitude;
@@ -438,6 +455,9 @@ package body fss is
 
       Siguiente_Instante : Time := Big_Bang;
       Intervalo : Time_Span := Milliseconds (250);
+
+      Comienzo : Time; -- ELIMINAR
+      Periodo : Duration; -- ELIMINAR
    begin
       loop
          Start_Activity ("Collision_Task");
@@ -509,10 +529,13 @@ package body fss is
    task body Display is
       Current_Status : Status_Type;
 
+      Comienzo : Time;
+      Periodo : Duration;
       Siguiente_Instante : Time := Big_Bang;
       Intervalo : Time_Span := Milliseconds (1000);
    begin
       loop
+         Comienzo := Clock;
          Start_Activity ("Display_Task");
 
          Status_Record.Get_Status (Current_Status);
@@ -544,6 +567,9 @@ package body fss is
          Finish_Activity ("Display_Task");
 
          Siguiente_Instante := Siguiente_Instante + Intervalo;
+         Periodo := To_Duration (Clock - Comienzo);
+         Put_Line ("Tiempo de computo = " & Duration'Image (Periodo));
+
          delay until Siguiente_Instante;
       end loop;
    end Display;
