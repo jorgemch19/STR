@@ -1,4 +1,4 @@
--- FSS - Prototipo 4
+-- FSS - Prototipo 5
 
 -- Alumnos:
    -- Jorge Moya
@@ -11,11 +11,15 @@
    -- Position_Altitude : Control de cabeceo, alabeo y altitud (periodo 200 ms, prioridad 18)
    -- Collision : Control de colisiones (periodo 250 ms, prioridad 20)
    -- Display : Visualización del estado del avión, única tarea que escribe en pantalla (periodo 1000 ms, prioridad 10)
+   -- Mode : Cambia entre modo automático y manual cada vez que se pulsa el botón (esporádica, separación mínima 330 ms, prioridad 12)
 
 -- Objetos protegidos implementados:
    -- Pitch_and_Roll : Comparte la posicion del joystick (ya limitada) entre Position_Altitude (escribe con Set_PR) y Speed (lee con Get_PR). Techo de prioridad 18
    -- Speed_Altitude : Comparte la velocidad, altitud y estado de maniobra entre Speed, Position_Altitude y Collision. Techo de prioridad 20
    -- Status_Record : Recoge el estado que escriben Speed, Position_Altitude y Collision para que lo muestre Display. Techo de prioridad 20
+   -- Interrupt_Handler : Contiene la RTI del botón y la tarea Mode se queda en espera pasiva hasta que se active la interrupción. Techo de prioridad de la interrupción externa 2
+   -- Selected_Mode : Guarda el modo actual (arranca en automático). Lo escribe Mode y lo leen Position_Altitude, Speed y Collision. Techo de prioridad 20
+
 
 with Kernel.Serial_Output; use Kernel.Serial_Output;
 with Ada.Real_Time; use Ada.Real_Time;
@@ -24,7 +28,7 @@ with System; use System;
 with Tools; use Tools;
 with devicesFSS_V1; use devicesFSS_V1;
 
--- NO ACTIVAR ESTE PAQUETE MIENTRAS NO SE TENGA PROGRAMADA LA INTERRUPCION
+-- Paquetes para la interrupción del botón
 -- Packages needed to generate button interrupts       
 with Ada.Interrupts.Names;
 with Button_Interrupt; use Button_Interrupt;
@@ -43,6 +47,9 @@ package body fss is
    -----------------------------------------------------------------------
    ------------- declaration of types
    -----------------------------------------------------------------------
+   -- Modo del sistema
+   type Mode_Type is (Automatico, Manual);
+
    -- Datos que muestra la tarea Display. Cada tarea de control rellena su parte
    type Status_Type is record
       Joystick : Joystick_Samples_Type := (0, 0);
@@ -56,9 +63,8 @@ package body fss is
       Light : Light_Samples_Type := 0;
       Pilot_Presence : PilotPresence_Samples_Type := 0;
       Maneuver : Boolean := False;
+      Current_Mode : Mode_Type := Automatico;
    end record;
-
-   type Mode_Type is (Automatico, Manual);
 
    -----------------------------------------------------------------------
    ------------- declaration of protected objects 
@@ -143,8 +149,8 @@ package body fss is
       pragma Priority (20);
       procedure Set_Position_Status (J: in Joystick_Samples_Type; P: in Pitch_Samples_Type; R: in Roll_Samples_Type; A: in Altitude_Samples_Type; Alert: in Boolean);
       procedure Set_Speed_Status (Pw: in Power_Samples_Type; S: in Speed_Samples_Type);
-      procedure Set_Collision_Status (D: in Distance_Samples_Type; L: in Light_Samples_Type; PP: in PilotPresence_Samples_Type; M: in Boolean);
-      procedure Get_Status (Current : out Status_Type);
+      procedure Set_Collision_Status (D: in Distance_Samples_Type; L: in Light_Samples_Type; PP: in PilotPresence_Samples_Type; M: in Boolean; Md: in Mode_Type);
+      procedure Get_Status (Current: out Status_Type);
    private
       Status : Status_Type;
    end Status_Record;
@@ -166,12 +172,13 @@ package body fss is
          Status.Speed := S;
       end Set_Speed_Status;
 
-      procedure Set_Collision_Status (D: in Distance_Samples_Type; L: in Light_Samples_Type; PP: in PilotPresence_Samples_Type; M: in Boolean) is
+      procedure Set_Collision_Status (D: in Distance_Samples_Type; L: in Light_Samples_Type; PP: in PilotPresence_Samples_Type; M: in Boolean; Md: in Mode_Type) is
       begin
          Status.Distance := D;
          Status.Light := L;
          Status.Pilot_Presence := PP;
          Status.Maneuver := M;
+         Status.Current_Mode := Md;
       end Set_Collision_Status;
 
       procedure Get_Status (Current : out Status_Type) is
@@ -183,7 +190,7 @@ package body fss is
 
    -- Manejador de la interrupcion del boton, contiene la RTI que alertará a la tarea Mode que el botón ha sido presionado
    protected Interrupt_Handler is
-      pragma Interrupt_Priority (Priority_Of_External_Interrupts_2); -- Se define la prioridad de la interrupcion
+      pragma Interrupt_Priority (Priority_Of_External_Interrupts_2); -- Se define el techo de prioridad
       procedure Button_Pressed; -- RTI
       pragma Attach_Handler (Button_Pressed, Ada.Interrupts.Names.External_Interrupt_2); -- Se define el procedimiento a ejecutar cuando la interrupcion se active
       entry Wait_Button;
@@ -203,7 +210,7 @@ package body fss is
       end Wait_Button;
    end Interrupt_Handler;
 
-   -- Objeto que guarda el modo (Automatico o Manual), lo escribe la tarea Modo y lo lee las 3 tareas (Position_Altitude, Speed, Collision)
+   -- Objeto que guarda el modo (Automatico o Manual), lo escribe la tarea Mode y lo leen las 3 tareas (Position_Altitude, Speed, Collision)
    protected Selected_Mode is
       pragma Priority(20);
       procedure Change_Mode;
@@ -213,27 +220,27 @@ package body fss is
    end Selected_Mode;
 
    protected body Selected_Mode is
-   procedure Change_Mode is
-   begin
-      if Current_Mode = Automatico then
-         Current_Mode := Manual;
-      else
-         Current_Mode := Automatico;
-      end if;
-   end Change_Mode;
+      procedure Change_Mode is
+      begin
+         if Current_Mode = Automatico then
+            Current_Mode := Manual;
+         else
+            Current_Mode := Automatico;
+         end if;
+      end Change_Mode;
 
-   function Read_Mode return Mode_Type is
-   begin
-      return Current_Mode;
-   end Read_Mode;
-end Selected_Mode;
+      function Read_Mode return Mode_Type is
+      begin
+         return Current_Mode;
+      end Read_Mode;
+   end Selected_Mode;
 
    -----------------------------------------------------------------------
    ------------- declaration of tasks 
    -----------------------------------------------------------------------
-
    -- Prioridades por Deadline Monotonic: a menor plazo, mayor prioridad
    -- Collision es la más prioritaria por su plazo de 80 ms
+
    task Speed is
       pragma Priority(15);
    end Speed;
@@ -266,12 +273,15 @@ end Selected_Mode;
    Calculated_S: Speed_Samples_type := 0;
    
    Current_J: Joystick_Samples_Type := (0,0); 
+
+   Current_Mode : Mode_Type := Automatico;
    
    Siguiente_Instante : Time := Big_Bang;
    Intervalo : Time_Span := Milliseconds (300);
    begin
       loop
-         Start_Activity ("Speed_Task");        
+         Start_Activity ("Speed_Task");   
+         Current_Mode := Selected_Mode.Read_Mode;     
                   
          Read_Power (Current_Pw);  
          
@@ -299,7 +309,10 @@ end Selected_Mode;
                Light_2 (Off);
          end if;
          
-         Set_Speed (Calculated_S);
+         if (Current_Mode = Automatico) then
+            Set_Speed (Calculated_S);
+         end if;
+         
           -- Se publica la velocidad real, no la ordenada
          Current_S := Read_Speed;
          Speed_Altitude.Set_Speed (Current_S);
@@ -325,12 +338,16 @@ end Selected_Mode;
 
       Roll_Alert : Boolean := False; -- Variable local para avisar a Display de que se ha sobrepasado el ángulo de seguridad de alabeo
 
+      Current_Mode : Mode_Type := Automatico;
+
       Siguiente_Instante : Time := Big_Bang;
       Intervalo : Time_Span := Milliseconds (200);
    begin
       loop
          Start_Activity ("Position_Altitude_Task");
          
+         Current_Mode := Selected_Mode.Read_Mode;
+
          Read_Joystick (Current_J);
          Current_A := Read_Altitude;
          Speed_Altitude.Set_Altitude (Current_A);
@@ -384,10 +401,12 @@ end Selected_Mode;
          Target_J := (x => Target_Pitch, y => Target_Roll);
          Pitch_and_Roll.Set_PR(Target_J);
 
-         Set_Aircraft_Pitch (Pitch_Samples_Type(Target_Pitch));
-         -- Se ignora el alabeo durante la maniobra de emergencia. Collision es el que da la orden de alabeo
-         if (not Maneuver) then
-            Set_Aircraft_Roll (Roll_Samples_Type(Target_Roll));
+         if Current_Mode = Automatico then
+            Set_Aircraft_Pitch (Pitch_Samples_Type(Target_Pitch));
+            -- Se ignora el alabeo durante la maniobra de emergencia. Collision es el que da la orden de alabeo
+            if (not Maneuver) then
+               Set_Aircraft_Roll (Roll_Samples_Type(Target_Roll));
+            end if;
          end if;
 
          Status_Record.Set_Position_Status (Current_J, Read_Pitch, Read_Roll, Current_A, Roll_Alert);
@@ -415,16 +434,22 @@ end Selected_Mode;
       Current_Maneuver : Boolean := False;
       Maneuver_Started : Time;
 
+      Current_Mode : Mode_Type := Automatico;
+
       Siguiente_Instante : Time := Big_Bang;
       Intervalo : Time_Span := Milliseconds (250);
    begin
       loop
          Start_Activity ("Collision_Task");
-
+         Current_Mode := Selected_Mode.Read_Mode;
          
          if (Current_Maneuver) then
-            -- La duración de la maniobra se mide con el reloj
-            if (Clock - Maneuver_Started >= Milliseconds (3000)) then
+            if Current_Mode = Manual then
+               -- Al pasar a manual se cancela la maniobra y se deja de actuar sobre el avion
+               Speed_Altitude.Set_Maneuver (False);
+               Current_Maneuver := False;
+            elsif (Clock - Maneuver_Started >= Milliseconds (3000)) then
+               -- La duración de la maniobra se mide con el reloj
                Set_Aircraft_Roll (0);
                Speed_Altitude.Set_Maneuver (False);
                Current_Maneuver := False;
@@ -460,7 +485,7 @@ end Selected_Mode;
 
                if (Time_Collision < Float(Time_Alert)) then
                   Alarm(4);
-                  if (Time_Collision < Float(Time_Maneuver)) then
+                  if (Time_Collision < Float(Time_Maneuver) and Current_Mode = Automatico) then
                      -- La orden va primero para cumplir el plazo de 80 ms
                      Set_Aircraft_Roll (45);
                      Speed_Altitude.Set_Maneuver (True);
@@ -471,7 +496,7 @@ end Selected_Mode;
             end if;
          end if;
 
-         Status_Record.Set_Collision_Status (Current_D, Current_Light, Current_Pilot_Presence, Current_Maneuver);
+         Status_Record.Set_Collision_Status (Current_D, Current_Light, Current_Pilot_Presence, Current_Maneuver, Current_Mode);
 
          Finish_Activity ("Collision_Task");
 
@@ -502,6 +527,12 @@ end Selected_Mode;
          Display_Light_Intensity (Current_Status.Light);
          Display_Pilot_Presence (Current_Status.Pilot_Presence);
 
+         if Current_Status.Current_Mode = Automatico then
+            Display_Message ("MODO AUTOMATICO");
+         else
+            Display_Message ("MODO MANUAL");
+         end if;
+
          if Current_Status.Roll_Alert then
             Display_Message ("ALERTA ALABEO: SOBREPASANDO ANGULO DE SEGURIDAD (35 grados)");
          end if;
@@ -517,9 +548,10 @@ end Selected_Mode;
       end loop;
    end Display;
 
+   -- Tarea esporádica, con separación mínima de 330 ms, que cambia el modo de vuelo entre automático y manual cada vez que se pulsa el botón
    task body Mode is
       Activation_Time : Time;
-      Minimum_Separation : Time_Span := Milliseconds (330);
+      Minimum_Separation : constant Time_Span := Milliseconds (330);
    begin
       loop
          Interrupt_Handler.Wait_Button;
@@ -538,6 +570,3 @@ begin
    Start_Activity ("Programa Principal");
    Finish_Activity ("Programa Principal");
 end fss;
-
-
-
