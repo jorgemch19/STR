@@ -28,8 +28,6 @@ with System; use System;
 with Tools; use Tools;
 with devicesFSS_V1; use devicesFSS_V1;
 
-with Ada.Text_IO; use Ada.Text_IO;
-
 -- Paquetes para la interrupción del botón
 -- Packages needed to generate button interrupts       
 with Ada.Interrupts.Names;
@@ -357,6 +355,7 @@ package body fss is
       Periodo : Duration; -- ELIMINAR
    begin
       loop
+         delay until Big_Bang + Milliseconds (3600000); -- ELIMINAR
          Comienzo := Clock; -- ELIMINAR
          Start_Activity ("Position_Altitude_Task");
          
@@ -460,6 +459,8 @@ package body fss is
       Periodo : Duration; -- ELIMINAR
    begin
       loop
+         delay until Big_Bang + Milliseconds (3600000); -- ELIMINAR
+         Comienzo := Clock; -- ELIMINAR
          Start_Activity ("Collision_Task");
          Current_Mode := Selected_Mode.Read_Mode;
          
@@ -521,6 +522,8 @@ package body fss is
          Finish_Activity ("Collision_Task");
 
          Siguiente_Instante := Siguiente_Instante + Intervalo;
+         Periodo := To_Duration (Clock - Comienzo); -- ELIMINAR
+         Put_Line ("Tiempo de Computo = " & Duration'Image (Periodo)); -- ELIMINAR
          delay until Siguiente_Instante;
       end loop;
    end Collision;
@@ -529,13 +532,14 @@ package body fss is
    task body Display is
       Current_Status : Status_Type;
 
-      Comienzo : Time;
-      Periodo : Duration;
+      Comienzo : Time; -- ELIMINAR
+      Periodo : Duration; -- ELIMINAR
       Siguiente_Instante : Time := Big_Bang;
       Intervalo : Time_Span := Milliseconds (1000);
    begin
       loop
-         Comienzo := Clock;
+         delay until Big_Bang + Milliseconds (3600000); -- ELIMINAR
+         Comienzo := Clock; -- ELIMINAR
          Start_Activity ("Display_Task");
 
          Status_Record.Get_Status (Current_Status);
@@ -567,9 +571,8 @@ package body fss is
          Finish_Activity ("Display_Task");
 
          Siguiente_Instante := Siguiente_Instante + Intervalo;
-         Periodo := To_Duration (Clock - Comienzo);
-         Put_Line ("Tiempo de computo = " & Duration'Image (Periodo));
-
+         Periodo := To_Duration (Clock - Comienzo); -- ELIMINAR
+         Put_Line ("Tiempo de Computo = " & Duration'Image (Periodo)); -- ELIMINAR
          delay until Siguiente_Instante;
       end loop;
    end Display;
@@ -578,16 +581,20 @@ package body fss is
    task body Mode is
       Activation_Time : Time;
       Minimum_Separation : constant Time_Span := Milliseconds (330);
+      Comienzo : Time; -- ELIMINAR
+      Periodo : Duration; -- ELIMINAR
    begin
       loop
          Interrupt_Handler.Wait_Button;
+         Comienzo := Clock; -- ELIMINAR
          Activation_Time := Clock;
          Start_Activity ("Mode_Task");
 
          Selected_Mode.Change_Mode;
 
          Finish_Activity ("Mode_Task");
-
+         Periodo := To_Duration (Clock - Comienzo); -- ELIMINAR
+         Put_Line ("Tiempo de Computo = " & Duration'Image (Periodo)); -- ELIMINAR
          delay until Activation_Time + Minimum_Separation;
       end loop;
    end Mode;
