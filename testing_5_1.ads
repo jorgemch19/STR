@@ -1,10 +1,10 @@
 -- Especificacion de Modos de Funcionamiento (prototipo 5)
 --
 -- El modo lo cambia la interrupcion del boton (button_interrupt.ads):
---    0   - 3   s : AUTOMATICO
---    3   - 6,5 s : MANUAL
---    6,5 - 11,5 s: AUTOMATICO
---    11,5 - 20 s : MANUAL
+-- 0 - 3 s : AUTOMATICO
+-- 3 - 6,5 s : MANUAL
+-- 6,5 - 11,5 s: AUTOMATICO
+-- 11,5 - 20 s : MANUAL
 
 with Ada.Real_Time; use Ada.Real_Time;
 with devicesfss_v1; use devicesfss_v1;

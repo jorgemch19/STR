@@ -1,26 +1,6 @@
-
 with Ada.Real_Time; use Ada.Real_Time;
 with devicesfss_v1; use devicesfss_v1;
 
----------------------------------------------------------------------
--- ESCENARIO 2: CONTROL DE VUELO (requisitos 1, 2, 3 y 4)
---   * Margen de +-3 grados (1.g)
---   * Limites de pitch +-30 y roll +-45 (1.h, 2.d, 3.f)
---   * Mensaje de alabeo por encima de +-35 (3.e)
---   * Incrementos de velocidad por maniobra +150 / +100 / +200 (4.e, f, g)
---   * Limites de velocidad 300..1000 km/h y Luz 2 (4.b, c, d)
---   * Altitud: Luz 1 > 9500, nivelar e ignorar ascenso >= 10000 (2.h, i, j)
---
--- Las obstrucciones, la visibilidad, el piloto y el boton se dejan
--- en valores neutros para no interferir (ver testing_3.ads).
---
--- Cada muestra dura 100 ms: indice 10 = segundo 1, indice 100 = segundo 10.
--- Los tramos duran al menos 400 ms para que las tareas de 200 y 300 ms
--- los lean al menos una vez.
---
--- Recordatorio: Speed_Samples_Type (Float (P) * 1.2) REDONDEA al entero
--- mas cercano (833 * 1.2 = 999.6 -> 1000).
----------------------------------------------------------------------
 
 package testing_1 is
 
