@@ -278,19 +278,14 @@ package body fss is
       
       Siguiente_Instante : Time := Big_Bang;
       Intervalo : Time_Span := Milliseconds (300);
-
-      Comienzo : Time; -- ELIMINAR
-      Periodo : Duration; -- ELIMINAR
    begin
       loop
-         Comienzo := Clock; -- ELIMINAR
          Start_Activity ("Speed_Task");   
          Current_Mode := Selected_Mode.Read_Mode;     
                   
          Read_Power (Current_Pw);  
          
          Current_J := Pitch_and_Roll.Get_PR;
-         Current_J := (10, 10); -- ELIMINAR: fuerza la rama de +200
          Calculated_S := Speed_Samples_type (float (Current_Pw) * 1.2); 
          
          -- Incremento de velocidad para compensar la maniobra:
@@ -326,9 +321,6 @@ package body fss is
          Finish_Activity ("Speed_Task");
 
          Siguiente_Instante := Siguiente_Instante + Intervalo;
-
-         Periodo := To_Duration (Clock - Comienzo); -- ELIMINAR
-         Put_Line ("Tiempo de Computo = " & Duration'Image (Periodo)); -- ELIMINAR
          delay until Siguiente_Instante;
       end loop;
    end Speed;
@@ -350,13 +342,8 @@ package body fss is
 
       Siguiente_Instante : Time := Big_Bang;
       Intervalo : Time_Span := Milliseconds (200);
-
-      Comienzo : Time; -- ELIMINAR
-      Periodo : Duration; -- ELIMINAR
    begin
       loop
-         delay until Big_Bang + Milliseconds (3600000); -- ELIMINAR
-         Comienzo := Clock; -- ELIMINAR
          Start_Activity ("Position_Altitude_Task");
          
          Current_Mode := Selected_Mode.Read_Mode;
@@ -427,9 +414,6 @@ package body fss is
          Finish_Activity ("Position_Altitude_Task");
 
          Siguiente_Instante := Siguiente_Instante + Intervalo;
-
-         Periodo := To_Duration (Clock - Comienzo); -- ELIMINAR
-         Put_Line ("Tiempo de Computo = " & Duration'Image (Periodo)); -- ELIMINAR
          delay until Siguiente_Instante;
       end loop;
    end Position_Altitude;
@@ -454,13 +438,8 @@ package body fss is
 
       Siguiente_Instante : Time := Big_Bang;
       Intervalo : Time_Span := Milliseconds (250);
-
-      Comienzo : Time; -- ELIMINAR
-      Periodo : Duration; -- ELIMINAR
    begin
       loop
-         delay until Big_Bang + Milliseconds (3600000); -- ELIMINAR
-         Comienzo := Clock; -- ELIMINAR
          Start_Activity ("Collision_Task");
          Current_Mode := Selected_Mode.Read_Mode;
          
@@ -522,8 +501,6 @@ package body fss is
          Finish_Activity ("Collision_Task");
 
          Siguiente_Instante := Siguiente_Instante + Intervalo;
-         Periodo := To_Duration (Clock - Comienzo); -- ELIMINAR
-         Put_Line ("Tiempo de Computo = " & Duration'Image (Periodo)); -- ELIMINAR
          delay until Siguiente_Instante;
       end loop;
    end Collision;
@@ -532,14 +509,10 @@ package body fss is
    task body Display is
       Current_Status : Status_Type;
 
-      Comienzo : Time; -- ELIMINAR
-      Periodo : Duration; -- ELIMINAR
       Siguiente_Instante : Time := Big_Bang;
       Intervalo : Time_Span := Milliseconds (1000);
    begin
       loop
-         delay until Big_Bang + Milliseconds (3600000); -- ELIMINAR
-         Comienzo := Clock; -- ELIMINAR
          Start_Activity ("Display_Task");
 
          Status_Record.Get_Status (Current_Status);
@@ -571,8 +544,6 @@ package body fss is
          Finish_Activity ("Display_Task");
 
          Siguiente_Instante := Siguiente_Instante + Intervalo;
-         Periodo := To_Duration (Clock - Comienzo); -- ELIMINAR
-         Put_Line ("Tiempo de Computo = " & Duration'Image (Periodo)); -- ELIMINAR
          delay until Siguiente_Instante;
       end loop;
    end Display;
@@ -581,20 +552,15 @@ package body fss is
    task body Mode is
       Activation_Time : Time;
       Minimum_Separation : constant Time_Span := Milliseconds (330);
-      Comienzo : Time; -- ELIMINAR
-      Periodo : Duration; -- ELIMINAR
    begin
       loop
          Interrupt_Handler.Wait_Button;
-         Comienzo := Clock; -- ELIMINAR
          Activation_Time := Clock;
          Start_Activity ("Mode_Task");
 
          Selected_Mode.Change_Mode;
 
          Finish_Activity ("Mode_Task");
-         Periodo := To_Duration (Clock - Comienzo); -- ELIMINAR
-         Put_Line ("Tiempo de Computo = " & Duration'Image (Periodo)); -- ELIMINAR
          delay until Activation_Time + Minimum_Separation;
       end loop;
    end Mode;
